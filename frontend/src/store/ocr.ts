@@ -1,6 +1,8 @@
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 import type { Document, OCRResult, Annotation } from '../types'
+
+export type SortMode = 'default' | 'confidence-asc' | 'confidence-desc' | 'needs-review'
 
 export const useOcrStore = defineStore('ocr', () => {
   const documents = ref<Document[]>([])
@@ -8,6 +10,9 @@ export const useOcrStore = defineStore('ocr', () => {
   const isLoading = ref(false)
   const searchQuery = ref('')
   const searchResults = ref<OCRResult[]>([])
+  const confidenceThreshold = ref(0.9)
+  const sortMode = ref<SortMode>('needs-review')
+  const showSuspiciousOnly = ref(false)
 
   // Mock data
   const MOCK_DOC: Document = {
@@ -78,6 +83,43 @@ export const useOcrStore = defineStore('ocr', () => {
     currentDoc.value.annotations = currentDoc.value.annotations.filter(a => a.id !== id)
   }
 
+  const filteredResults = computed<OCRResult[]>(() => {
+    if (!currentDoc.value) return []
+    let list = [...currentDoc.value.results]
+
+    if (showSuspiciousOnly.value) {
+      list = list.filter(r => r.confidence < confidenceThreshold.value)
+    }
+
+    switch (sortMode.value) {
+      case 'confidence-asc':
+        list.sort((a, b) => a.confidence - b.confidence)
+        break
+      case 'confidence-desc':
+        list.sort((a, b) => b.confidence - a.confidence)
+        break
+      case 'needs-review':
+        list.sort((a, b) => {
+          const aSuspicious = a.confidence < confidenceThreshold.value ? 0 : 1
+          const bSuspicious = b.confidence < confidenceThreshold.value ? 0 : 1
+          if (aSuspicious !== bSuspicious) return aSuspicious - bSuspicious
+          return a.confidence - b.confidence
+        })
+        break
+    }
+
+    return list
+  })
+
+  const suspiciousCount = computed(() => {
+    if (!currentDoc.value) return 0
+    return currentDoc.value.results.filter(r => r.confidence < confidenceThreshold.value).length
+  })
+
+  function needsReview(r: OCRResult): boolean {
+    return r.confidence < confidenceThreshold.value
+  }
+
   function convertVariant(text: string): string {
     return text.split('').map(c => VARIANT_DICT[c] || c).join('')
   }
@@ -104,6 +146,8 @@ export const useOcrStore = defineStore('ocr', () => {
 
   return {
     documents, currentDoc, isLoading, searchQuery, searchResults,
+    confidenceThreshold, sortMode, showSuspiciousOnly,
+    filteredResults, suspiciousCount, needsReview,
     loadMockDocument, uploadAndOCR, addAnnotation, removeAnnotation,
     convertVariant, searchInDocuments, exportTEI
   }

@@ -10,8 +10,13 @@
     <svg class="absolute inset-0 w-full h-full pointer-events-none">
       <g v-for="r in store.currentDoc?.results || []" :key="r.id">
         <rect :x="r.bbox[0]" :y="r.bbox[1]" :width="r.bbox[2]" :height="r.bbox[3]"
-          fill="none" stroke="rgba(251,191,36,0.6)" stroke-width="2" />
-        <text :x="r.bbox[0]" :y="r.bbox[1] - 5" fill="#fbbf24" font-size="12">{{ r.text }}</text>
+          fill="none" :stroke="store.needsReview(r) ? 'rgba(239,68,68,0.8)' : 'rgba(251,191,36,0.6)'"
+          :stroke-width="store.needsReview(r) ? 3 : 2"
+          :stroke-dasharray="store.needsReview(r) ? '6,3' : ''" />
+        <text :x="r.bbox[0]" :y="r.bbox[1] - 5"
+          :fill="store.needsReview(r) ? '#ef4444' : '#fbbf24'" font-size="12">
+          {{ r.text }}{{ store.needsReview(r) ? ' ⚠' : '' }}
+        </text>
       </g>
       <!-- Annotations -->
       <g v-for="a in store.currentDoc?.annotations || []" :key="a.id">
